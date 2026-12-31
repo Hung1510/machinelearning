@@ -902,13 +902,21 @@ namespace Microsoft.ML.Tokenizers
             // when maxTokenCount == int.MaxValue we don't need to return the normalized string as most likely we can handle the whole input text without need to continuation.
             char[]? normalizedString = maxTokenCount == int.MaxValue ? null : ArrayPool<char>.Shared.Rent(textToEncode.Length + 2);
 
-            if (SpecialTokensRegex is not null)
+            // Keep room for the end tokens when the text has to be cut, as BertTokenizer does for [SEP].
+            int textTokenLimit = addEndOfSentence && maxTokenCount != int.MaxValue ? maxTokenCount - _suffixTokens.Length : maxTokenCount;
+
+            if (ids.Count >= textTokenLimit)
             {
-                EncodeToIdsWithSpecialTokens(textToEncode, considerNormalization, ids, buffer, ref normalizedString, out normalizedText, out charsConsumed, maxTokenCount);
+                normalizedText = null;
+                charsConsumed = 0;
+            }
+            else if (SpecialTokensRegex is not null)
+            {
+                EncodeToIdsWithSpecialTokens(textToEncode, considerNormalization, ids, buffer, ref normalizedString, out normalizedText, out charsConsumed, textTokenLimit);
             }
             else
             {
-                EncodeToIdsWithoutSpecialTokens(textToEncode, considerNormalization, ids, buffer, ref normalizedString, out normalizedText, out charsConsumed, maxTokenCount);
+                EncodeToIdsWithoutSpecialTokens(textToEncode, considerNormalization, ids, buffer, ref normalizedString, out normalizedText, out charsConsumed, textTokenLimit);
             }
 
             if (addEndOfSentence)
@@ -1302,13 +1310,21 @@ namespace Microsoft.ML.Tokenizers
             // when maxTokenCount == int.MaxValue we don't need to return the normalized string as most likely we can handle the whole input text without need to continuation.
             char[]? normalizedString = maxTokenCount == int.MaxValue ? null : ArrayPool<char>.Shared.Rent(textToEncode.Length + 2);
 
-            if (SpecialTokensRegex is not null)
+            // Keep room for the end tokens when the text has to be cut, matching EncodeToIds.
+            int textTokenLimit = addEndOfSentence && maxTokenCount != int.MaxValue ? maxTokenCount - _suffixTokens.Length : maxTokenCount;
+
+            if (tokenCount >= textTokenLimit)
             {
-                CountTokensWithSpecialTokens(textToEncode, considerNormalization, ref tokenCount, buffer, ref normalizedString, out normalizedText, out charsConsumed, maxTokenCount);
+                normalizedText = null;
+                charsConsumed = 0;
+            }
+            else if (SpecialTokensRegex is not null)
+            {
+                CountTokensWithSpecialTokens(textToEncode, considerNormalization, ref tokenCount, buffer, ref normalizedString, out normalizedText, out charsConsumed, textTokenLimit);
             }
             else
             {
-                CountTokensWithoutSpecialTokens(textToEncode, considerNormalization, ref tokenCount, buffer, ref normalizedString, out normalizedText, out charsConsumed, maxTokenCount);
+                CountTokensWithoutSpecialTokens(textToEncode, considerNormalization, ref tokenCount, buffer, ref normalizedString, out normalizedText, out charsConsumed, textTokenLimit);
             }
 
             if (addEndOfSentence && tokenCount < maxTokenCount)

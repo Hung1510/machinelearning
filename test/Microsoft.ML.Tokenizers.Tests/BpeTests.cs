@@ -952,6 +952,40 @@ namespace Microsoft.ML.Tokenizers.Tests
             Assert.Equal(text, tokenizer.Decode(ids, considerSpecialTokens: false));
         }
 
+        // See https://github.com/dotnet/machinelearning/issues/7994
+        [Fact]
+        public void EncodeToIdsKeepsEndOfSentenceWhenTruncatingTest()
+        {
+            BpeOptions options = new BpeOptions(Path.Combine(@"Gpt-2", "vocab.json"), Path.Combine(@"Gpt-2", "merges.txt"))
+            {
+                SpecialTokens = new Dictionary<string, int>
+                {
+                    { "<|sos|>", 50257 },
+                    { "<|eos|>", 50258 }
+                },
+                BeginningOfSentenceToken = "<|sos|>",
+                EndOfSentenceToken = "<|eos|>"
+            };
+
+            BpeTokenizer tokenizer = BpeTokenizer.Create(options);
+
+            string text = "Hello world, how are you?";
+            IReadOnlyList<int> full = tokenizer.EncodeToIds(text);
+            Assert.True(full.Count > 4);
+
+            IReadOnlyList<int> ids = tokenizer.EncodeToIds(text, maxTokenCount: 4, out _, out int charsConsumed);
+            Assert.Equal([full[0], full[1], full[2], 50258], ids);
+            Assert.True(charsConsumed > 0);
+
+            int index = tokenizer.GetIndexByTokenCount(text, maxTokenCount: 4, out _, out int tokenCount);
+            Assert.Equal(4, tokenCount);
+            Assert.Equal(charsConsumed, index);
+
+            // When the text fits, the result is unchanged.
+            ids = tokenizer.EncodeToIds(text, maxTokenCount: full.Count, out _, out _);
+            Assert.Equal(full, ids);
+        }
+
         [Fact]
         public void TestTokenizerWithSpecialTokens()
         {

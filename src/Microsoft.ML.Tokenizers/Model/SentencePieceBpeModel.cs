@@ -342,17 +342,32 @@ namespace Microsoft.ML.Tokenizers
 
             List<int> ids = new();
 
-            if (SpecialTokensRegex is not null)
+            // Keep room for the end token when the text has to be cut, as BertTokenizer does for [SEP].
+            if (ReserveEndOfSentence(addBeginningOfSentence, addEndOfSentence, maxTokenCount))
             {
-                EncodeToIdsWithAddedToken(textToEncode, addBeginningOfSentence, addEndOfSentence, ids, out charsConsumed, maxTokenCount);
+                charsConsumed = 0;
+                if (maxTokenCount > 1)
+                {
+                    EncodeToIdsCore(textToEncode, addBeginningOfSentence, addEndOfSentence: false, ids, out charsConsumed, maxTokenCount - 1);
+                }
+
+                ids.Add(EndOfSentenceId);
             }
             else
             {
-                EncodeToIds(textToEncode, addBeginningOfSentence, addEndOfSentence, ids, out charsConsumed, maxTokenCount);
+                EncodeToIdsCore(textToEncode, addBeginningOfSentence, addEndOfSentence, ids, out charsConsumed, maxTokenCount);
             }
 
             return ids;
         }
+
+        private static bool ReserveEndOfSentence(bool addBeginningOfSentence, bool addEndOfSentence, int maxTokenCount) =>
+            addEndOfSentence && maxTokenCount != int.MaxValue && (maxTokenCount > 1 || !addBeginningOfSentence);
+
+        private int EncodeToIdsCore(ReadOnlySpan<char> text, bool addBeginningOfSentence, bool addEndOfSentence, IList<int> ids, out int charsConsumed, int maxTokenCount) =>
+            SpecialTokensRegex is not null ?
+                EncodeToIdsWithAddedToken(text, addBeginningOfSentence, addEndOfSentence, ids, out charsConsumed, maxTokenCount) :
+                EncodeToIds(text, addBeginningOfSentence, addEndOfSentence, ids, out charsConsumed, maxTokenCount);
 
         private int EncodeToIdsWithAddedToken(ReadOnlySpan<char> text, bool addBeginOfSentence, bool addEndOfSentence, IList<int> accumulatedIds, out int charsConsumed, int maxTokens = int.MaxValue)
         {
@@ -627,10 +642,21 @@ namespace Microsoft.ML.Tokenizers
                 textToEncode = textSpan;
             }
 
-            return SpecialTokensRegex is not null ?
-                CountTokensWithSpecialTokens(textToEncode, addBeginningOfSentence, addEndOfSentence, out charsConsumed, maxTokenCount) :
-                CountTokens(textToEncode, addBeginningOfSentence, addEndOfSentence, out charsConsumed, maxTokenCount);
+            // Keep room for the end token when the text has to be cut, matching EncodeToIds.
+            if (ReserveEndOfSentence(addBeginningOfSentence, addEndOfSentence, maxTokenCount))
+            {
+                charsConsumed = 0;
+                int count = maxTokenCount > 1 ? CountTokensCore(textToEncode, addBeginningOfSentence, addEndOfSentence: false, out charsConsumed, maxTokenCount - 1) : 0;
+                return count + 1;
+            }
+
+            return CountTokensCore(textToEncode, addBeginningOfSentence, addEndOfSentence, out charsConsumed, maxTokenCount);
         }
+
+        private int CountTokensCore(ReadOnlySpan<char> text, bool addBeginningOfSentence, bool addEndOfSentence, out int charsConsumed, int maxTokenCount) =>
+            SpecialTokensRegex is not null ?
+                CountTokensWithSpecialTokens(text, addBeginningOfSentence, addEndOfSentence, out charsConsumed, maxTokenCount) :
+                CountTokens(text, addBeginningOfSentence, addEndOfSentence, out charsConsumed, maxTokenCount);
 
         private int CountTokensWithSpecialTokens(ReadOnlySpan<char> text, bool addBeginOfSentence, bool addEndOfSentence, out int charsConsumed, int maxTokens = int.MaxValue)
         {

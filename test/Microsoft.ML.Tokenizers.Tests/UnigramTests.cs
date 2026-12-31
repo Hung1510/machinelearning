@@ -640,6 +640,35 @@ namespace Microsoft.ML.Tokenizers.Tests
             }
         }
 
+        // See https://github.com/dotnet/machinelearning/issues/7994
+        [Fact]
+        public void EncodeToIdsKeepsEndOfSentenceWhenTruncatingTest()
+        {
+            using Stream jsonStream = File.OpenRead(Path.Combine("Paraphrase-multilingual-MiniLM-L12-v2", "tokenizer.json"));
+            SentencePieceTokenizer tokenizer = SentencePieceTokenizer.CreateFromTokenizerJson(jsonStream, addBeginningOfSentence: true, addEndOfSentence: true);
+
+            string text = "Hello, world!";
+            IReadOnlyList<int> full = tokenizer.EncodeToIds(text, addBeginningOfSentence: true, addEndOfSentence: true);
+            Assert.True(full.Count > 4);
+
+            IReadOnlyList<int> ids = tokenizer.EncodeToIds(text, addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: 4, out _, out int charsConsumed);
+            Assert.Equal([full[0], full[1], full[2], tokenizer.EndOfSentenceId], ids);
+            Assert.True(charsConsumed > 0);
+
+            int count = tokenizer.CountTokens(text, addBeginningOfSentence: true, addEndOfSentence: true, considerPreTokenization: true, considerNormalization: true, out _, out int countCharsConsumed, maxTokenCount: 4);
+            Assert.Equal(4, count);
+            Assert.Equal(charsConsumed, countCharsConsumed);
+
+            // No room for the text: only the sentence tokens are returned.
+            ids = tokenizer.EncodeToIds(text, addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: 2, out _, out charsConsumed);
+            Assert.Equal([tokenizer.BeginningOfSentenceId, tokenizer.EndOfSentenceId], ids);
+            Assert.Equal(0, charsConsumed);
+
+            // When the text fits, the result is unchanged.
+            ids = tokenizer.EncodeToIds(text, addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: full.Count, out _, out _);
+            Assert.Equal(full, ids);
+        }
+
         [Fact]
         public void CreateFromTokenizerJsonNullStreamTest()
         {
