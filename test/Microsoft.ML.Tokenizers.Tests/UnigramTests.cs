@@ -441,10 +441,6 @@ namespace Microsoft.ML.Tokenizers.Tests
                 }
 
                 result = _unigramTokenizer.EncodeToIds(inputText.AsSpan(), addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: i, out normalized, out charConsumed);
-                // The BoS token is always kept, and the EoS token keeps its place when the text is cut.
-                int[] expectedTruncated = i == 1 ?
-                    [_unigramTokenizer.BeginningOfSentenceId] :
-                    [_unigramTokenizer.BeginningOfSentenceId, .. ids.Take(i - 2), _unigramTokenizer.EndOfSentenceId];
                 Assert.Equal(expectedTruncated, result);
                 if (normalized is not null)
                 {
