@@ -430,32 +430,22 @@ namespace Microsoft.ML.Tokenizers.Tests
                 Assert.Equal(normalizedText, normalized);
 
                 result = _unigramTokenizer.EncodeToIds(inputText, addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: i, out normalized, out charConsumed);
-                ints = result is List<int> ? (List<int>)result : result.ToList();
-                if (ints.Count > 0)
-                {
-                    ints.RemoveAt(0);
-                }
-                if (ints.Count > ids.Length)
-                {
-                    ints.RemoveAt(ints.Count - 1);
-                }
-                Assert.Equal(ids.Take(i - 1), ints); // Exclude the counted BoS token
+                // The BoS token is always kept, and the EoS token keeps its place when the text is cut.
+                int[] expectedTruncated = i == 1 ?
+                    [_unigramTokenizer.BeginningOfSentenceId] :
+                    [_unigramTokenizer.BeginningOfSentenceId, .. ids.Take(i - 2), _unigramTokenizer.EndOfSentenceId];
+                Assert.Equal(expectedTruncated, result);
                 if (normalized is not null)
                 {
                     Assert.Equal(normalizedText, normalized);
                 }
 
                 result = _unigramTokenizer.EncodeToIds(inputText.AsSpan(), addBeginningOfSentence: true, addEndOfSentence: true, maxTokenCount: i, out normalized, out charConsumed);
-                ints = result is List<int> ? (List<int>)result : result.ToList();
-                if (ints.Count > 0)
-                {
-                    ints.RemoveAt(0);
-                }
-                if (ints.Count > ids.Length)
-                {
-                    ints.RemoveAt(ints.Count - 1);
-                }
-                Assert.Equal(ids.Take(i - 1), ints); // Exclude the counted BoS token
+                // The BoS token is always kept, and the EoS token keeps its place when the text is cut.
+                int[] expectedTruncated = i == 1 ?
+                    [_unigramTokenizer.BeginningOfSentenceId] :
+                    [_unigramTokenizer.BeginningOfSentenceId, .. ids.Take(i - 2), _unigramTokenizer.EndOfSentenceId];
+                Assert.Equal(expectedTruncated, result);
                 if (normalized is not null)
                 {
                     Assert.Equal(normalizedText, normalized);

@@ -621,7 +621,11 @@ namespace Microsoft.ML.Tokenizers.Tests
                         Assert.Equal(considerNormalization ? normalizedText : null, normalizedString);
                         Assert.Equal(normalizedText.Length, length);
 
-                        Assert.Equal(expectedIds1.Take(expectedIds1.Length - 6), sentencePieceBpe.EncodeToIds(
+                        // When the text is cut, the EoS token keeps its place at the end.
+                        int keptIds = expectedIds1.Length - 6 - (addEndOfSentence ? 1 : 0);
+                        int[] expectedTruncatedIds = addEndOfSentence ? [.. expectedIds1.Take(keptIds), sentencePieceBpe.EndOfSentenceId] : expectedIds1.Take(keptIds).ToArray();
+
+                        Assert.Equal(expectedTruncatedIds, sentencePieceBpe.EncodeToIds(
                                                                                     considerNormalization ? text : normalizedText,
                                                                                     addBeginningOfSentence: addBeginningOfSentence,
                                                                                     addEndOfSentence: addEndOfSentence,
@@ -631,12 +635,12 @@ namespace Microsoft.ML.Tokenizers.Tests
                                                                                     considerNormalization: considerNormalization));
                         Assert.Equal(considerNormalization ? normalizedText : null, normalizedString);
 
-                        (int Index, int Length)[] expectedOffsets1 = addBeginningOfSentence ? expectedOffsets.Take(expectedIds1.Length - 6).ToArray() : expectedOffsets.Skip(1).Take(expectedIds1.Length - 6).ToArray();
+                        (int Index, int Length)[] expectedOffsets1 = addBeginningOfSentence ? expectedOffsets.Take(keptIds).ToArray() : expectedOffsets.Skip(1).Take(keptIds).ToArray();
 
                         int expectedLength = expectedOffsets1[expectedOffsets1.Length - 1].Index + expectedOffsets1[expectedOffsets1.Length - 1].Length;
                         Assert.Equal(expectedLength, length);
 
-                        Assert.Equal(expectedIds1.Take(expectedIds1.Length - 6), sentencePieceBpe.EncodeToIds(
+                        Assert.Equal(expectedTruncatedIds, sentencePieceBpe.EncodeToIds(
                                                                                     considerNormalization ? text.AsSpan() : normalizedText.AsSpan(),
                                                                                     addBeginningOfSentence: addBeginningOfSentence,
                                                                                     addEndOfSentence: addEndOfSentence,
